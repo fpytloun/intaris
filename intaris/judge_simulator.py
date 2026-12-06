@@ -983,10 +983,12 @@ def verified_restriction_quote(question, answer) -> bool:
         for row in question.get("citation_sources", [])
     ):
         return True
-    corrected = answer.corrected_assessment
-    reference = corrected.restriction_reference if corrected else None
-    body = question.get("restriction_clauses", {}).get(reference)
-    return bool(body) and quote_in(body, answer.restriction_quote)
+    # Configured clauses are not numbered citation sources, so `cites` cannot
+    # name them; their exact words are the verification.
+    return any(
+        quote_in(body, answer.restriction_quote)
+        for body in question.get("restriction_clauses", {}).values()
+    )
 
 
 def classify(llm, question):

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-06
+
+### Fixed
+
+- **Restriction quote verification** -- A Judge refusal that quotes a
+  configured policy clause verbatim is now accepted as verified, even when the
+  corrected assessment does not name the clause. Previously the repair retry
+  could not be satisfied and unattended sessions denied the call as a
+  review-validation failure.
+
 ## [0.15.2] - 2026-11-22
 
 ### Fixed

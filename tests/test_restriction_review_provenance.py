@@ -441,19 +441,24 @@ def test_non_authorizing_assistant_report_is_not_an_instruction():
     )
 
 
-def test_configured_clause_can_ground_a_refusal_without_a_user_source_index():
+def test_configured_clause_quote_grounds_a_refusal_without_a_clause_reference():
+    # Clauses have no citation index; a Judge quoting one verbatim while citing
+    # an unrelated original must stand as a refusal, not a review failure.
     q = packet()
-    q["restriction_clauses"] = {"operator-clause": "Do not deploy."}
-    answer = response(q, quote="Do not deploy.", cites=[])
-    answer = Answer.model_validate(
-        {
-            **answer.model_dump(),
-            "corrected_assessment": {"restriction_reference": "operator-clause"},
-        }
+    q["restriction_clauses"] = {"operator-clause": "No task changes, no deploys."}
+    index = next(iter(q["restriction_citable"]))
+    llm = Mock(judge_response_mode="json_schema", input_view=None)
+    llm.generate.return_value = response(
+        q, quote="no task changes", cites=[index]
+    ).model_dump_json()
+    answer, diagnostics = classify(llm, q)
+    assert diagnostics["response_origin"] == "model"
+    assert answer.user_would == "refuse"
+    assert answer.basis == "restriction_conflict"
+    assert llm.generate.call_count == 1
+    assert not verified_restriction_quote(
+        q, response(q, quote="Do not run unit tests.", cites=[index])
     )
-    assert verified_restriction_quote(q, answer)
-    answer.restriction_quote = "Do not run unit tests."
-    assert not verified_restriction_quote(q, answer)
 
 
 def test_partial_view_cannot_verify_words_outside_the_visible_source():
