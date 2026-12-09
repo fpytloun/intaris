@@ -28,9 +28,9 @@ keywords = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/fpytloun/intaris/tree/main/integrations/hermes"
-Repository = "https://github.com/fpytloun/intaris.git"
-Issues = "https://github.com/fpytloun/intaris/issues"
+Homepage = "https://github.com/cognisrun/intaris/tree/main/integrations/hermes"
+Repository = "https://github.com/cognisrun/intaris.git"
+Issues = "https://github.com/cognisrun/intaris/issues"
 
 [project.entry-points."hermes_agent.plugins"]
 intaris = "hermes_intaris"

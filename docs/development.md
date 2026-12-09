@@ -6,7 +6,7 @@ Guide for contributing to Intaris.
 
 ```bash
 # Clone the repository
-git clone https://github.com/fpytloun/intaris.git
+git clone https://github.com/cognisrun/intaris.git
 cd intaris
 
 # Install with dev dependencies

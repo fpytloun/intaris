@@ -64,9 +64,9 @@ dev = [
 intaris = "intaris.server:main"
 
 [project.urls]
-Homepage = "https://github.com/fpytloun/intaris"
-Repository = "https://github.com/fpytloun/intaris"
-Issues = "https://github.com/fpytloun/intaris/issues"
+Homepage = "https://github.com/cognisrun/intaris"
+Repository = "https://github.com/cognisrun/intaris"
+Issues = "https://github.com/cognisrun/intaris/issues"
 
 [tool.ruff]
 target-version = "py311"

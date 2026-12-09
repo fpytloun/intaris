@@ -13,7 +13,7 @@ The plugin is auto-discovered by Hermes via the `hermes_agent.plugins` entry poi
 Alternatively, for directory-based installation:
 
 ```bash
-git clone https://github.com/fpytloun/intaris.git
+git clone https://github.com/cognisrun/intaris.git
 cp -r intaris/integrations/hermes/hermes_intaris ~/.hermes/plugins/intaris
 cp intaris/integrations/hermes/hermes_intaris/plugin.yaml ~/.hermes/plugins/intaris/
 ```

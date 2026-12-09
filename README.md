@@ -18,7 +18,7 @@ Intaris is not a sandbox, an antivirus, or proof that an agent cannot construct 
 
 See [Intaris purpose and threat model](docs/purpose-and-threat-model.md) for scope and deployment guidance.
 
-Part of the [Cognara](https://github.com/fpytloun) platform (Cognis controller, Intaris guardrails, [Mnemory](https://github.com/fpytloun/mnemory) memory).
+Part of the [Cognara](https://github.com/cognisrun) platform (Cognis controller, Intaris guardrails, [Mnemory](https://github.com/cognisrun/mnemory) memory).
 
 ## Features
 

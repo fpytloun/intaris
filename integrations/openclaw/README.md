@@ -1,6 +1,6 @@
 # OpenClaw Plugin -- Intaris
 
-An [OpenClaw](https://openclaw.ai) plugin that evaluates every tool call through [Intaris](https://github.com/fpytloun/intaris) safety pipeline before allowing execution.
+An [OpenClaw](https://openclaw.ai) plugin that evaluates every tool call through [Intaris](https://github.com/cognisrun/intaris) safety pipeline before allowing execution.
 
 ## Features
 
@@ -14,7 +14,7 @@ An [OpenClaw](https://openclaw.ai) plugin that evaluates every tool call through
 
 ## Prerequisites
 
-A running [Intaris](https://github.com/fpytloun/intaris) server accessible via HTTP.
+A running [Intaris](https://github.com/cognisrun/intaris) server accessible via HTTP.
 
 ## Install
 

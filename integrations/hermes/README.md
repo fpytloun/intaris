@@ -1,6 +1,6 @@
 # Hermes Agent Plugin -- Intaris
 
-A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that evaluates every tool call through [Intaris](https://github.com/fpytloun/intaris) safety pipeline before allowing execution.
+A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that evaluates every tool call through [Intaris](https://github.com/cognisrun/intaris) safety pipeline before allowing execution.
 
 ## Features
 
@@ -16,7 +16,7 @@ A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that evalu
 
 ## Prerequisites
 
-A running [Intaris](https://github.com/fpytloun/intaris) server accessible via HTTP.
+A running [Intaris](https://github.com/cognisrun/intaris) server accessible via HTTP.
 
 ## Install
 
@@ -31,7 +31,7 @@ The plugin is auto-discovered by Hermes via the `hermes_agent.plugins` entry poi
 ### Via directory
 
 ```bash
-git clone https://github.com/fpytloun/intaris.git
+git clone https://github.com/cognisrun/intaris.git
 cp -r intaris/integrations/hermes/hermes_intaris ~/.hermes/plugins/intaris
 cp intaris/integrations/hermes/hermes_intaris/plugin.yaml ~/.hermes/plugins/intaris/
 ```

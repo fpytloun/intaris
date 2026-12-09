@@ -7,12 +7,12 @@
   "author": "Filip Pytloun <filip@pytloun.cz>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/fpytloun/intaris.git",
+    "url": "https://github.com/cognisrun/intaris.git",
     "directory": "integrations/openclaw"
   },
-  "homepage": "https://github.com/fpytloun/intaris/tree/main/integrations/openclaw",
+  "homepage": "https://github.com/cognisrun/intaris/tree/main/integrations/openclaw",
   "bugs": {
-    "url": "https://github.com/fpytloun/intaris/issues"
+    "url": "https://github.com/cognisrun/intaris/issues"
   },
   "dependencies": {
     "@sinclair/typebox": "0.34.48"
