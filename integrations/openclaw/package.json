@@ -1,6 +1,6 @@
 {
   "name": "@fpytloun/openclaw-intaris",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "OpenClaw plugin for Intaris — tool call safety guardrails with session management and MCP proxy",
   "type": "module",
   "license": "MIT",
