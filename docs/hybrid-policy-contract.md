@@ -123,8 +123,11 @@ the selected version; changing the server default never silently migrates them.
 Hybrid profile defaults to `balanced`; alternatives are `strict` and
 `bounded_autonomy`. Existing hook clients require no changes.
 
-Additive policy inputs are `evaluation_policy_version`, `profile`, `rules`, and
-`intention_gate` (`disabled` by default, or `jev`). Existing tool/command/path
+Additive policy inputs are `evaluation_policy_version`, `profile`, `rules`,
+`intention_gate` (`disabled` by default, or `jev`) and `parent_alignment`
+(`required` by default, or `independent` for a child that runs its own task, such
+as a background hook: its intention is not compared with the parent's, while
+inherited restrictions still apply; it is never inherited). Existing tool/command/path
 globs, allow/deny text policies and supported text-object forms remain accepted.
 Ready structured rules never invoke a compiler. Text compiles at creation/update
 on a tenant-scoped cache miss, atomically. Unsupported text is retained as advisory

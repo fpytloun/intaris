@@ -68,6 +68,24 @@ def test_parent_writer_waits_until_authorization_transaction_commits(
             validate_parent_chain(cur, snapshot, postgresql=True)
 
 
+@pytest.mark.parametrize("guardrails_enabled", [None, True])
+def test_changing_parent_relation_resets_alignment(pg_store, guardrails_enabled):
+    _db, store, owner = pg_store
+    store.update_session(
+        "child",
+        user_id=owner,
+        policy={"parent_alignment": "independent"},
+        guardrails_enabled=guardrails_enabled,
+    )
+    store.set_alignment_state("child", user_id=owner, state="ready")
+
+    store.update_session(
+        "child", user_id=owner, policy={}, guardrails_enabled=guardrails_enabled
+    )
+
+    assert store.get("child", user_id=owner)["alignment_state"] == "pending"
+
+
 def test_parent_change_committed_first_is_rejected_before_admission(pg_store):
     db, store, owner = pg_store
     old = store.get("child", user_id=owner)

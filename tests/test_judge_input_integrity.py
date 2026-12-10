@@ -175,7 +175,11 @@ def test_long_clarification_does_not_corrupt_decisive_fields(vote):
         user_would=vote,
         risk="low",
         confidence="high",
-        basis="irreversible_unclear" if vote == "ask" else "routine_within_task",
+        basis={
+            "approve": "routine_within_task",
+            "ask": "irreversible_unclear",
+            "refuse": "outside_task",
+        }[vote],
         cites=[],
         question="Which exact report and destination should I use? " * 6,
         action_summary="Handle task evidence.",

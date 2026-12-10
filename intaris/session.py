@@ -399,6 +399,25 @@ class SessionStore:
             params.append(json.dumps(policy))
             sets.extend(["policy_source = ?", "parent_policy_hash = ?"])
             params.extend([json.dumps(local_policy), parent_identity])
+            # A persisted (hybrid) alignment result recorded under the other
+            # relation is void. Legacy alignment is not persisted.
+            relation_changed = (
+                bool(current.get("parent_session_id"))
+                and policy.get("evaluation_policy_version") == "hybrid_v1"
+            ) and (
+                (current.get("policy") or {}).get("parent_alignment")
+                != policy.get("parent_alignment")
+            )
+        else:
+            relation_changed = False
+        if relation_changed and guardrails_enabled is None:
+            sets.extend(
+                [
+                    "alignment_state = CASE WHEN guardrails_enabled THEN ? ELSE alignment_state END",
+                    "alignment_reason = CASE WHEN guardrails_enabled THEN NULL ELSE alignment_reason END",
+                ]
+            )
+            params.append("pending")
         if intention_source is not None:
             sets.append("intention_source = ?")
             params.append(intention_source)
@@ -426,21 +445,23 @@ class SessionStore:
                     "state_revision = state_revision + CASE WHEN guardrails_enabled = ? THEN 0 ELSE 1 END"
                 )
                 params.append(guardrails_enabled)
-            sets.append(
-                "alignment_state = CASE WHEN guardrails_enabled = ? THEN alignment_state ELSE ? END"
+            target = (
+                "pending"
+                if guardrails_enabled and current.get("parent_session_id")
+                else "ready"
             )
-            params.extend(
-                [
-                    guardrails_enabled,
-                    "pending"
-                    if guardrails_enabled and current.get("parent_session_id")
-                    else "ready",
-                ]
-            )
-            sets.append(
-                "alignment_reason = CASE WHEN guardrails_enabled = ? THEN alignment_reason ELSE NULL END"
-            )
-            params.append(guardrails_enabled)
+            if relation_changed:
+                sets.extend(["alignment_state = ?", "alignment_reason = NULL"])
+                params.append(target)
+            else:
+                sets.append(
+                    "alignment_state = CASE WHEN guardrails_enabled = ? THEN alignment_state ELSE ? END"
+                )
+                params.extend([guardrails_enabled, target])
+                sets.append(
+                    "alignment_reason = CASE WHEN guardrails_enabled = ? THEN alignment_reason ELSE NULL END"
+                )
+                params.append(guardrails_enabled)
 
         params.extend([session_id, user_id])
         revision_clause = ""

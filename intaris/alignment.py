@@ -331,6 +331,8 @@ class AlignmentBarrier:
         self._timeout = timeout_ms / 1000.0
         self._event_bus: Any | None = None
         self._pending: dict[tuple[str, str], tuple[asyncio.Event, asyncio.Task]] = {}
+        # State revision each running check loaded, keyed by its event.
+        self._checked_revision: dict[asyncio.Event, int | None] = {}
 
         # Misalignment state: maps (user_id, session_id) → reasoning.
         # Populated by _run() when alignment check fails. Cleared when
@@ -416,6 +418,21 @@ class AlignmentBarrier:
     def has_pending(self, user_id: str, session_id: str) -> bool:
         return (user_id, session_id) in self._pending
 
+    def _has_current_check(
+        self, user_id: str, session_id: str, state_revision: int | None
+    ) -> bool:
+        """Whether a running check can still commit against ``state_revision``.
+
+        A check that has not loaded the session yet will load the current row.
+        """
+        pending = self._pending.get((user_id, session_id))
+        # A set event means the check has finished (or was cancelled), even
+        # while its task is still unwinding.
+        if pending is None or pending[0].is_set() or pending[1].done():
+            return False
+        checked = self._checked_revision.get(pending[0])
+        return checked is None or checked == state_revision
+
     def check(
         self,
         *,
@@ -429,6 +446,11 @@ class AlignmentBarrier:
         """
         fence = GuardrailsFence(self._db, child["user_id"], child["session_id"])
         fence.check()
+        policy = child.get("policy") or {}
+        if isinstance(policy, str):
+            policy = json.loads(policy)
+        if policy.get("parent_alignment") == "independent":
+            return True, "Independent child task; parent intention does not apply."
         with dispatch_scope(fence.check):
             result = check_intention_alignment(
                 llm=self._llm,
@@ -606,7 +628,9 @@ class AlignmentBarrier:
             await self.trigger(user_id, child_id)
         return len(children)
 
-    async def trigger(self, user_id: str, session_id: str) -> None:
+    async def trigger(
+        self, user_id: str, session_id: str, *, only_if_pending: bool = False
+    ) -> None:
         """Start an async alignment check. Non-blocking.
 
         If a check is already pending for this session, it is cancelled
@@ -615,16 +639,10 @@ class AlignmentBarrier:
         Args:
             user_id: Tenant identifier.
             session_id: Child session to check.
+            only_if_pending: For hybrid policy refreshes, schedule an
+                outstanding check without reopening a settled result.
         """
         key = (user_id, session_id)
-
-        # Cancel any existing pending check (cancel-and-restart)
-        old = self._pending.get(key)
-        if old is not None:
-            old_event, old_task = old
-            if not old_task.done():
-                old_task.cancel()
-                old_event.set()  # Unblock any waiters on the old event
 
         store = SessionStore(self._db)
         try:
@@ -634,14 +652,34 @@ class AlignmentBarrier:
         if not session.get("guardrails_enabled", True):
             self.cancel(user_id, session_id)
             return
-        if (session.get("policy") or {}).get(
-            "evaluation_policy_version"
-        ) == "hybrid_v1":
+        hybrid = (session.get("policy") or {}).get("evaluation_policy_version") == (
+            "hybrid_v1"
+        )
+        if only_if_pending:
+            if (
+                not hybrid
+                or session.get("alignment_state") != "pending"
+                or self._has_current_check(
+                    user_id, session_id, session["state_revision"]
+                )
+            ):
+                return
+        elif hybrid:
             store.set_alignment_state(session_id, user_id=user_id, state="pending")
+        # A refresh must not cancel a check against the current row.
+        old = self._pending.get(key)
+        if old is not None:
+            old_event, old_task = old
+            if not old_task.done():
+                old_task.cancel()
+                old_event.set()
         event = asyncio.Event()
         task = asyncio.create_task(
             self._run(
-                key, event, guardrails_revision=session.get("guardrails_revision")
+                key,
+                event,
+                guardrails_revision=session.get("guardrails_revision"),
+                only_if_pending=only_if_pending,
             )
         )
         self._pending[key] = (event, task)
@@ -703,6 +741,7 @@ class AlignmentBarrier:
         key: tuple[str, str],
         event: asyncio.Event,
         guardrails_revision: int | None = None,
+        only_if_pending: bool = False,
     ) -> None:
         """Run alignment check in a thread executor, then signal.
 
@@ -725,6 +764,13 @@ class AlignmentBarrier:
 
             # Fetch the child and parent sessions
             session = session_store.get(session_id, user_id=user_id)
+            if only_if_pending and (
+                session.get("alignment_state") != "pending"
+                or (session.get("policy") or {}).get("evaluation_policy_version")
+                != "hybrid_v1"
+            ):
+                return
+            self._checked_revision[event] = session.get("state_revision")
             fence = GuardrailsFence(self._db, user_id, session_id)
             if (
                 guardrails_revision is not None
@@ -863,6 +909,7 @@ class AlignmentBarrier:
             )
         finally:
             event.set()
+            self._checked_revision.pop(event, None)
             # Yield to let waiters process, then clean up.
             # Identity check prevents deleting a newer entry.
             await asyncio.sleep(0)

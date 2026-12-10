@@ -307,12 +307,16 @@ async def update_session(
 
     try:
         store = SessionStore(_get_db())
+        relation_changed = False
         if isinstance(request.policy, dict):
             from intaris.api.schemas import SessionPolicy
 
             current = await asyncio.to_thread(
                 store.get, session_id, user_id=ctx.user_id
             )
+            relation_changed = (current.get("policy") or {}).get(
+                "parent_alignment"
+            ) != request.policy.get("parent_alignment")
             version = request.policy.get(
                 "evaluation_policy_version",
                 (current.get("policy") or {}).get(
@@ -341,10 +345,21 @@ async def update_session(
             alignment = getattr(http_request.app.state, "alignment_barrier", None)
             if alignment is not None:
                 alignment.cancel(ctx.user_id, session_id)
-        elif request.guardrails_enabled is True and session.get("parent_session_id"):
+        elif session.get("parent_session_id") and session.get("guardrails_enabled"):
             alignment = getattr(http_request.app.state, "alignment_barrier", None)
-            if alignment is not None and session.get("alignment_state") == "pending":
-                await alignment.trigger(ctx.user_id, session_id)
+            pending = session.get("alignment_state") == "pending"
+            if alignment is not None:
+                if (session.get("policy") or {}).get(
+                    "evaluation_policy_version"
+                ) == "hybrid_v1":
+                    if pending:
+                        await alignment.trigger(
+                            ctx.user_id, session_id, only_if_pending=True
+                        )
+                elif relation_changed or (
+                    request.guardrails_enabled is True and pending
+                ):
+                    await alignment.trigger(ctx.user_id, session_id)
 
         # Publish session_updated event
         event_bus = getattr(http_request.app.state, "event_bus", None)

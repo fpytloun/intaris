@@ -880,8 +880,14 @@ class Evaluator:
         # (reviewed by Judge through the normal pipeline). Legacy sessions keep
         # the human hard stop below.
         hybrid_misalignment: dict[str, Any] | None = None
+        # The policy, not an alignment result recorded before it, decides
+        # whether the parent's intention applies to this child at all.
+        independent = (session.get("policy") or {}).get(
+            "parent_alignment"
+        ) == "independent"
         if (
             not forced_legacy
+            and not independent
             and session.get("guardrails_enabled", True)
             and not operator_bound
             and (self._alignment_barrier is not None or durable_misaligned)
@@ -1120,7 +1126,10 @@ class Evaluator:
                 parent_session = self._sessions.get(parent_session_id, user_id=user_id)
                 from intaris.evaluation_context import parent_scope_evidence
 
-                parent_intention = parent_scope_evidence(parent_session)
+                # An independent child runs its own task; the parent's task is
+                # not its scope. Inherited policy restrictions still apply.
+                if (session_policy or {}).get("parent_alignment") != "independent":
+                    parent_intention = parent_scope_evidence(parent_session)
                 if hybrid_misalignment is not None:
                     from intaris.alignment import (
                         alignment_grounding,

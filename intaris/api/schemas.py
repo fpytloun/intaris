@@ -132,6 +132,10 @@ class SessionPolicy(BaseModel):
     profile: Literal["strict", "balanced", "bounded_autonomy"] | None = None
     rules: list[dict[str, Any]] | None = None
     intention_gate: Literal["disabled", "jev"] | None = None
+    # "independent": a child that runs its own task (e.g. a background hook)
+    # under its parent's authority; its intention is not compared with the
+    # parent's. Inherited policy restrictions still apply.
+    parent_alignment: Literal["required", "independent"] | None = None
     maximum_outcome: Literal["deny", "escalate", "approve"] | None = Field(
         None, description="Maximum evaluated enforcement severity; request minimum wins"
     )

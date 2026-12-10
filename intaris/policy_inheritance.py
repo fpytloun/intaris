@@ -100,6 +100,10 @@ def validate_parent_chain(cur, session, *, postgresql=False):
 def inherit_policy(parent, child):
     parent, child = source_policy(parent), source_policy(child)
     result = deepcopy(parent)
+    # Relation to the parent's task belongs to this child, never to an ancestor.
+    result.pop("parent_alignment", None)
+    if "parent_alignment" in child:
+        result["parent_alignment"] = child["parent_alignment"]
     # Child runtime context is independent of the parent's interaction surface.
     if (
         parent.get("interaction_mode") != "none"

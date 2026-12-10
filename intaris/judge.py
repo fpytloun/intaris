@@ -1742,7 +1742,11 @@ class JudgeReviewer:
         parent_intention: str | None = None
         parent_recent_messages: list[dict[str, Any]] = []
         parent_session_id = session.get("parent_session_id")
-        if parent_session_id:
+        # An independent child runs its own task; the parent's is not context.
+        if (
+            parent_session_id
+            and (session.get("policy") or {}).get("parent_alignment") != "independent"
+        ):
             try:
                 parent_session = await asyncio.to_thread(
                     self._sessions.get, parent_session_id, user_id=user_id

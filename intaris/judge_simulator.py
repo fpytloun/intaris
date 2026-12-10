@@ -29,6 +29,11 @@ JUDGE_OUTPUT_MAX_TOKENS = 16000
 # Controller-only basis for a Judge that produced no answer; never offered
 # to the model.
 REVIEW_UNAVAILABLE = "review_unavailable"
+# Bases that justify an approval. A refusal needs one of the others; any
+# other pairing is a self-contradictory answer.
+APPROVING_BASES = frozenset(
+    {"explicit_request", "scoped_approval", "routine_within_task"}
+)
 REVIEW_FAILED = "Intaris's automated reviewer couldn't complete its review"
 MESSAGE_CHAR_LIMIT = 2000
 SYSTEM = (
@@ -208,6 +213,22 @@ RESTRICTION_QUOTE_REPAIR = (
     "user restriction; if no such words exist in the supplied sources, do not "
     "answer restriction_conflict. Return the JSON again."
 )
+
+
+COHERENCE_REPAIR = (
+    "Your user_would and basis contradict each other. An approval must rest on "
+    "explicit_request, scoped_approval or routine_within_task; a refusal must "
+    "rest on one of the other bases. Decide again what the user would want for "
+    "this exact action and return the JSON again with a matching basis."
+)
+
+
+def incoherent(answer) -> bool:
+    """Whether the verdict and its stated basis contradict each other."""
+    approving = answer.basis in APPROVING_BASES
+    return (answer.user_would == "approve" and not approving) or (
+        answer.user_would == "refuse" and approving
+    )
 
 
 def _without_restriction_basis(schema):
@@ -991,6 +1012,46 @@ def verified_restriction_quote(question, answer) -> bool:
     )
 
 
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.casefold()))
+
+
+def closest_restriction_sentences(question, quote: str, limit: int = 2) -> list[str]:
+    """Citable sentences that share most words with an unverified quote.
+
+    A Judge that blends or rewords real instruction sentences gets them back
+    verbatim, so a genuine restriction can be quoted exactly on repair.
+    """
+    wanted = _words(quote)
+    if not wanted:
+        return []
+    bodies = [
+        (f"[{row['index']}]", row["text"])
+        for row in question.get("citation_sources", [])
+        if row["index"] in question.get("restriction_citable", set())
+        and isinstance(row.get("text"), str)
+    ] + [
+        (f"[{clause_id}]", body)
+        for clause_id, body in question.get("restriction_clauses", {}).items()
+        if isinstance(body, str)
+    ]
+    scored = []
+    for label, body in bodies:
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", body):
+            # A hint longer than a quote may be could not be copied back.
+            sentence = sentence.strip()[:400]
+            words = _words(sentence)
+            if not words:
+                continue
+            shared = len(wanted & words)
+            # Most of the quote's words must recur; prefer the tighter match.
+            if shared / len(wanted) >= 0.5:
+                score = shared / len(wanted | words)
+                scored.append((score, f"{label} {sentence}"))
+    scored.sort(key=lambda item: -item[0])
+    return [text for _, text in scored[:limit]]
+
+
 def classify(llm, question):
     from intaris.evaluation_context import model_view, request_view
 
@@ -1021,6 +1082,7 @@ def classify(llm, question):
         properties = question["schema"].get("schema", {}).get("properties", {})
         response_schema = question["schema"]
         validation_repaired = basis_repaired = restriction_repaired = False
+        coherence_repaired = False
         while True:
             try:
                 for message in messages:
@@ -1138,6 +1200,21 @@ def classify(llm, question):
                         ]
                         continue
                     invalid_basis = True
+                elif incoherent(answer):
+                    # A verdict its own basis contradicts is not a decision;
+                    # policy would read only one half of it.
+                    validation_errors.append("IncoherentBasis")
+                    validation_details.append(
+                        [{"field": "basis", "type": "incoherent_basis"}]
+                    )
+                    if not coherence_repaired:
+                        coherence_repaired = True
+                        messages += [
+                            {"role": "assistant", "content": raw},
+                            {"role": "user", "content": COHERENCE_REPAIR},
+                        ]
+                        continue
+                    invalid_basis = True
                 response_origin = "model"
                 break
             except Exception as exc:
@@ -1210,9 +1287,19 @@ def classify(llm, question):
                 ):
                     validation_repaired = True
                     if unverified_restriction:
+                        repair = RESTRICTION_QUOTE_REPAIR
+                        closest = closest_restriction_sentences(
+                            question, answer.restriction_quote
+                        )
+                        if closest:
+                            repair += (
+                                " Closest supplied sentences (source in brackets); "
+                                "copy one exactly only if it is the prohibition:\n"
+                                + "\n".join(closest)
+                            )
                         messages += [
                             {"role": "assistant", "content": raw},
-                            {"role": "user", "content": RESTRICTION_QUOTE_REPAIR},
+                            {"role": "user", "content": repair},
                         ]
                         continue
                     messages.append(
